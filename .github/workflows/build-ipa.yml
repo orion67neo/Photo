@@ -22,13 +22,16 @@ jobs:
         run: |
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
-          xcodebuild -project SwipeClean.xcodeproj -list
+          OUT=$(plutil -lint SwipeClean.xcodeproj/project.pbxproj 2>&1; xcodebuild -project SwipeClean.xcodeproj -list 2>&1) || {
+            FLAT=$(echo "$OUT" | tr '\n' ' ')
+            echo "::error::CHECK_FAIL: $FLAT"
+            exit 1
+          }
 
       - name: Archive iOS App (Unsigned)
         run: |
-          set -o pipefail
           mkdir -p build
-          if ! xcodebuild \
+          OUT=$(xcodebuild \
             -project SwipeClean.xcodeproj \
             -scheme SwipeClean \
             -configuration Release \
@@ -37,22 +40,14 @@ jobs:
             archive \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build/xcodebuild.log; then
-            echo "::error::xcodebuild failed - tailing log:"
-            tail -n 30 build/xcodebuild.log | while IFS= read -r line; do
-              if [ -n "$line" ]; then
-                echo "::error::$line"
-              fi
-            done
+            CODE_SIGNING_ALLOWED=NO 2>&1) || {
+            TAIL=$(echo "$OUT" | grep -E "error:|ARCHIVE FAILED|BUILD FAILED|fatal" -C 2 | tail -n 15 | tr '\n' ' ')
+            if [ -z "$TAIL" ]; then
+              TAIL=$(echo "$OUT" | tail -n 15 | tr '\n' ' ')
+            fi
+            echo "::error::ARCHIVE_FAIL: $TAIL"
             exit 1
-          fi
-
-      - name: Upload Build Log on Failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: xcodebuild-log
-          path: build/xcodebuild.log
+          }
 
       - name: Package IPA
         run: |
