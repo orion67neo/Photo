@@ -506,7 +506,7 @@
 
 /* Begin XCConfigurationList section */
 		FF0000010000000000000001 /* Build configuration list for PBXProject "SwipeClean" */ = {
-			isa = PBXConfigurationList;
+			isa = XCConfigurationList;
 			buildConfigurations = (
 				FF0000010000000000000003 /* Debug */,
 				FF0000010000000000000004 /* Release */,
@@ -515,7 +515,7 @@
 			defaultConfigurationName = Release;
 		};
 		FF0000010000000000000002 /* Build configuration list for PBXNativeTarget "SwipeClean" */ = {
-			isa = PBXConfigurationList;
+			isa = XCConfigurationList;
 			buildConfigurations = (
 				FF0000010000000000000005 /* Debug */,
 				FF0000010000000000000006 /* Release */,
