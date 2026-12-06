@@ -283,6 +283,6 @@ final class CardStackViewModel {
     }
 
     private func updatePrefetchWindow() {
-        photoManager.updatePrefetching(for: deckAssets, currentIndex: currentIndex)
+        photoManager.updatePrefetchWindow(for: deckAssets, currentIndex: currentIndex)
     }
 }

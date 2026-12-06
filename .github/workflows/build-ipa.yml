@@ -31,7 +31,7 @@ jobs:
       - name: Archive iOS App (Unsigned)
         run: |
           mkdir -p build
-          OUT=$(xcodebuild \
+          if ! OUT=$(xcodebuild \
             -project SwipeClean.xcodeproj \
             -scheme SwipeClean \
             -configuration Release \
@@ -40,14 +40,14 @@ jobs:
             archive \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO 2>&1) || {
-            TAIL=$(echo "$OUT" | grep -E "error:|ARCHIVE FAILED|BUILD FAILED|fatal" -C 2 | tail -n 15 | tr '\n' ' ')
-            if [ -z "$TAIL" ]; then
-              TAIL=$(echo "$OUT" | tail -n 15 | tr '\n' ' ')
+            CODE_SIGNING_ALLOWED=NO 2>&1); then
+            ERRS=$(echo "$OUT" | grep -E "error:|ARCHIVE FAILED|BUILD FAILED|fatal" | head -n 20 | tr '\n' ' ')
+            if [ -z "$ERRS" ]; then
+              ERRS=$(echo "$OUT" | tail -n 20 | tr '\n' ' ')
             fi
-            echo "::error::ARCHIVE_FAIL: $TAIL"
+            echo "::error::ARCHIVE_FAIL: $ERRS"
             exit 1
-          }
+          fi
 
       - name: Package IPA
         run: |
