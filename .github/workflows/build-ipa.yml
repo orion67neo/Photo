@@ -1,0 +1,70 @@
+name: Build SwipeClean IPA
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    name: Build Unsigned IPA
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Xcode toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Archive iOS App (Unsigned)
+        run: |
+          mkdir -p build
+          xcodebuild \
+            -project SwipeClean.xcodeproj \
+            -scheme SwipeClean \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -archivePath build/SwipeClean.xcarchive \
+            archive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package IPA
+        run: |
+          APP_PATH="build/SwipeClean.xcarchive/Products/Applications/SwipeClean.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "SwipeClean.app not found inside archive!"
+            exit 1
+          fi
+          mkdir -p build/ipa/Payload
+          cp -R "$APP_PATH" build/ipa/Payload/
+          cd build/ipa
+          zip -qry ../../SwipeClean.ipa Payload
+          cd ../..
+          ls -lh SwipeClean.ipa
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SwipeClean-ipa
+          path: SwipeClean.ipa
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="build-${{ github.run_number }}"
+          gh release create "$TAG" SwipeClean.ipa \
+            --title "SwipeClean v1.0 (Build #${{ github.run_number }})" \
+            --notes "Unsigned iOS IPA được build tự động từ commit \`${{ github.sha }}\`. Cài đặt qua AltStore, SideStore, Sideloadly hoặc TrollStore (iOS 17.0+)." \
+            --latest
