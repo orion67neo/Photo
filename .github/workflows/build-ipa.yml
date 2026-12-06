@@ -18,31 +18,47 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check Xcode toolchain
+      - name: Check Xcode toolchain & project
         run: |
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
+          xcodebuild -project SwipeClean.xcodeproj -list
 
       - name: Archive iOS App (Unsigned)
         run: |
+          set -o pipefail
           mkdir -p build
-          xcodebuild \
+          if ! xcodebuild \
             -project SwipeClean.xcodeproj \
             -scheme SwipeClean \
             -configuration Release \
-            -sdk iphoneos \
             -destination "generic/platform=iOS" \
             -archivePath build/SwipeClean.xcarchive \
             archive \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build/xcodebuild.log; then
+            echo "::error::xcodebuild failed - tailing log:"
+            tail -n 30 build/xcodebuild.log | while IFS= read -r line; do
+              if [ -n "$line" ]; then
+                echo "::error::$line"
+              fi
+            done
+            exit 1
+          fi
+
+      - name: Upload Build Log on Failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: build/xcodebuild.log
 
       - name: Package IPA
         run: |
           APP_PATH="build/SwipeClean.xcarchive/Products/Applications/SwipeClean.app"
           if [ ! -d "$APP_PATH" ]; then
-            echo "SwipeClean.app not found inside archive!"
+            echo "::error::SwipeClean.app not found inside archive!"
             exit 1
           fi
           mkdir -p build/ipa/Payload
